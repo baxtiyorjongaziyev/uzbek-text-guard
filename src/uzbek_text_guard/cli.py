@@ -140,11 +140,13 @@ def parse_added_lines(diff_text: str) -> Dict[str, Set[int]]:
     return files
 
 
-def scan_file(path: Path, allowed_lines: Optional[Set[int]] = None) -> List[Violation]:
+def scan_file(
+    path: Path, allowed_lines: Optional[Set[int]] = None, *, staged: bool = False
+) -> List[Violation]:
     """Faylni tekshiradi; ``allowed_lines`` berilsa faqat shu qatorlar."""
     violations: List[Violation] = []
     try:
-        text = path.read_text(encoding="utf-8")
+        text = _git("show", f":{path.as_posix()}") if staged else path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise SystemExit(f"{path}: o'qilmadi: {exc}")
     for lineno, line in enumerate(text.splitlines(), 1):
@@ -268,7 +270,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     violations: List[Violation] = []
     for target in targets:
         allowed = None if line_map is None else line_map.get(target.as_posix(), set())
-        violations.extend(scan_file(target, allowed))
+        violations.extend(scan_file(target, allowed, staged=args.staged and line_map is not None))
 
     if args.write_baseline:
         baseline_path = Path(args.baseline or DEFAULT_BASELINE)

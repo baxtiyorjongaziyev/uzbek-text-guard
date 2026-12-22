@@ -100,6 +100,7 @@ def find_violations(line: str) -> list[tuple[int, str]]:
 def _git(*args: str) -> str:
     result = subprocess.run(
         ["git", *args],
+        check=False,
         capture_output=True,
         text=True,
         encoding="utf-8",

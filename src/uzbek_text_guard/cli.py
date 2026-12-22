@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """O'zbekcha matnda ASCII apostrofni topadigan guard.
 
 Muammo: ``'qo'ng'iroq'`` yozilsa Python qatorni ``'qo'`` da yopadi va
@@ -29,9 +28,9 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 TARGET_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx"}
 # Guard o'z namunasini va test fixture'larini tekshirmaydi.
@@ -85,9 +84,9 @@ def is_allowed_word(word: str) -> bool:
     return low.endswith(ENGLISH_SUFFIXES)
 
 
-def find_violations(line: str) -> List[Tuple[int, str]]:
+def find_violations(line: str) -> list[tuple[int, str]]:
     """Qatordagi xavfli apostrofii so'zlarni (ustun, so'z) ko'rinishida qaytaradi."""
-    found: List[Tuple[int, str]] = []
+    found: list[tuple[int, str]] = []
     for match in WORD_WITH_APOSTROPHE.finditer(line):
         word = match.group(0)
         if not WORD_APOSTROPHE.search(word):
@@ -111,7 +110,7 @@ def _git(*args: str) -> str:
     return result.stdout
 
 
-def _tracked_files() -> List[str]:
+def _tracked_files() -> list[str]:
     return [
         name
         for name in _git("ls-files").splitlines()
@@ -119,10 +118,10 @@ def _tracked_files() -> List[str]:
     ]
 
 
-def parse_added_lines(diff_text: str) -> Dict[str, Set[int]]:
+def parse_added_lines(diff_text: str) -> dict[str, set[int]]:
     """``git diff -U0`` dan fayl -> qo'shilgan qatorlar to'plamini oladi."""
-    files: Dict[str, Set[int]] = {}
-    current: Optional[str] = None
+    files: dict[str, set[int]] = {}
+    current: str | None = None
     for line in diff_text.splitlines():
         if line.startswith("+++ b/"):
             current = line[6:].strip()
@@ -141,10 +140,10 @@ def parse_added_lines(diff_text: str) -> Dict[str, Set[int]]:
 
 
 def scan_file(
-    path: Path, allowed_lines: Optional[Set[int]] = None, *, staged: bool = False
-) -> List[Violation]:
+    path: Path, allowed_lines: set[int] | None = None, *, staged: bool = False
+) -> list[Violation]:
     """Faylni tekshiradi; ``allowed_lines`` berilsa faqat shu qatorlar."""
-    violations: List[Violation] = []
+    violations: list[Violation] = []
     try:
         text = _git("show", f":{path.as_posix()}") if staged else path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -157,7 +156,7 @@ def scan_file(
     return violations
 
 
-def _diff_changes(mode: str, base: str) -> Dict[str, Set[int]]:
+def _diff_changes(mode: str, base: str) -> dict[str, set[int]]:
     if mode == "staged":
         diff = _git("diff", "--cached", "--unified=0", "--diff-filter=ACM")
     else:
@@ -206,10 +205,10 @@ def write_baseline(path: Path, violations: Sequence[Violation]) -> None:
 
 def apply_baseline(
     violations: Sequence[Violation], baseline: Counter
-) -> List[Violation]:
+) -> list[Violation]:
     """Baseline'dagi sonlarni iste'mol qilib, ortiqcha (yangi) xatolarni qaytaradi."""
     remaining = Counter(baseline)
-    fresh: List[Violation] = []
+    fresh: list[Violation] = []
     for violation in violations:
         if remaining[violation.key] > 0:
             remaining[violation.key] -= 1
@@ -218,7 +217,7 @@ def apply_baseline(
     return fresh
 
 
-def _collect_targets(args: argparse.Namespace) -> Tuple[List[Path], Optional[Dict[str, Set[int]]]]:
+def _collect_targets(args: argparse.Namespace) -> tuple[list[Path], dict[str, set[int]] | None]:
     if args.write_baseline:
         # Baseline har doim butun repo bo'yicha yoziladi — qism ro'yxat uni buzadi.
         return [Path(p) for p in _tracked_files()], None
@@ -232,7 +231,7 @@ def _collect_targets(args: argparse.Namespace) -> Tuple[List[Path], Optional[Dic
     return targets, line_map
 
 
-def main(argv: Optional[Iterable[str]] = None) -> int:
+def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--all",
@@ -267,7 +266,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     targets, line_map = _collect_targets(args)
     targets = [target for target in targets if not _is_skipped(target)]
 
-    violations: List[Violation] = []
+    violations: list[Violation] = []
     for target in targets:
         allowed = None if line_map is None else line_map.get(target.as_posix(), set())
         violations.extend(scan_file(target, allowed, staged=args.staged and line_map is not None))
